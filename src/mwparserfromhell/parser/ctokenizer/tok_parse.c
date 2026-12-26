@@ -31,6 +31,7 @@ SOFTWARE.
 #define HEXDIGITS  "0123456789abcdefABCDEF"
 #define ALPHANUM   "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 #define URISCHEME  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-"
+#define IPV6       HEXDIGITS ":."
 
 #define MAX_BRACES 255
 #define MAX_ENTITY_SIZE 8
@@ -635,6 +636,42 @@ Tokenizer_parse_free_uri_scheme(Tokenizer *self)
 }
 
 /*
+    Parse a bracketed IPv6 address at the start of a URI's host.
+
+    Return 1 if there was one, 0 if not (the head does not move), -1 on error.
+*/
+static int
+Tokenizer_parse_ipv6_host(Tokenizer *self)
+{
+    static const char *valid = IPV6;
+    Py_ssize_t size = 1;
+    Py_UCS4 this;
+    int i;
+
+    if (Tokenizer_read(self, 0) != '[') {
+        return 0;
+    }
+    while ((this = Tokenizer_read(self, size))) {
+        for (i = 0; valid[i] && this != (Py_UCS4) valid[i]; i++) {
+        }
+        if (!valid[i]) {
+            break;
+        }
+        size++;
+    }
+    if (size == 1 || this != ']') {
+        return 0;
+    }
+    for (; size >= 0; size--) {
+        if (Tokenizer_emit_char(self, Tokenizer_read(self, 0))) {
+            return -1;
+        }
+        self->head++;
+    }
+    return 1;
+}
+
+/*
     Handle text in a free external link, including trailing punctuation.
 */
 static int
@@ -693,7 +730,7 @@ static PyObject *
 Tokenizer_really_parse_external_link(Tokenizer *self, int brackets, Textbuffer *extra)
 {
     Py_UCS4 this, next;
-    int parens = 0;
+    int parens = 0, ipv6;
 
     if (brackets ? Tokenizer_parse_bracketed_uri_scheme(self)
                  : Tokenizer_parse_free_uri_scheme(self)) {
@@ -702,12 +739,18 @@ Tokenizer_really_parse_external_link(Tokenizer *self, int brackets, Textbuffer *
     if (BAD_ROUTE) {
         return NULL;
     }
-    this = Tokenizer_read(self, 0);
-    if (!this || this == '\n' || this == ' ' || this == ']') {
-        return Tokenizer_fail_route(self);
+    ipv6 = Tokenizer_parse_ipv6_host(self);
+    if (ipv6 < 0) {
+        return NULL;
     }
-    if (!brackets && this == '[') {
-        return Tokenizer_fail_route(self);
+    if (!ipv6) {
+        this = Tokenizer_read(self, 0);
+        if (!this || this == '\n' || this == ' ' || this == ']') {
+            return Tokenizer_fail_route(self);
+        }
+        if (!brackets && this == '[') {
+            return Tokenizer_fail_route(self);
+        }
     }
     while (1) {
         this = Tokenizer_read(self, 0);

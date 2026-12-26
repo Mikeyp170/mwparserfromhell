@@ -589,3 +589,52 @@ name:   bracket_scheme_case
 label:  an external link with uppercase letters in the URL scheme
 input:  "[HtTp://example.com/]"
 output: [ExternalLinkOpen(brackets=True), Text(text="HtTp://example.com/"), ExternalLinkClose()]
+
+---
+
+name:   ipv6_host
+label:  a free link with an IPv6 address as the host
+input:  "see http://[2001:db8::1]:8080/foo, bar"
+output: [Text(text="see "), ExternalLinkOpen(brackets=False), Text(text="http://[2001:db8::1]:8080/foo"), ExternalLinkClose(), Text(text=", bar")]
+
+---
+
+name:   ipv6_host_end
+label:  a free link that ends after an IPv6 address
+input:  "http://[::ffff:192.0.2.1]"
+output: [ExternalLinkOpen(brackets=False), Text(text="http://[::ffff:192.0.2.1]"), ExternalLinkClose()]
+
+---
+
+name:   brackets_ipv6_host
+label:  an external link with an IPv6 address as the host
+input:  "[http://[2001:DB8::1]/foo bar]"
+output: [ExternalLinkOpen(brackets=True), Text(text="http://[2001:DB8::1]/foo"), ExternalLinkSeparator(), Text(text="bar"), ExternalLinkClose()]
+
+---
+
+name:   brackets_ipv6_host_no_title
+label:  an external link with only an IPv6 address
+input:  "[//[::1]]"
+output: [ExternalLinkOpen(brackets=True), Text(text="//[::1]"), ExternalLinkClose()]
+
+---
+
+name:   ipv6_host_not_hex
+label:  a bracketed host that is not an IPv6 address is not a link
+input:  "http://[foo]/"
+output: [Text(text="http://[foo]/")]
+
+---
+
+name:   ipv6_host_not_closed
+label:  an IPv6 address without a closing bracket is not a link
+input:  "http://[::1"
+output: [Text(text="http://[::1")]
+
+---
+
+name:   ipv6_host_empty
+label:  empty brackets are not an IPv6 address
+input:  "http://[]/"
+output: [Text(text="http://[]/")]

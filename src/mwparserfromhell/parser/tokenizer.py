@@ -103,6 +103,7 @@ class Tokenizer:
         END,
     ]
     URISCHEME = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+.-"
+    IPV6 = "0123456789abcdefABCDEF:."
     MAX_DEPTH = 100
     regex = re.compile(r"([{}\[\]<>|=&'#*;:/\\\"\-!\n])", flags=re.IGNORECASE)
     tag_splitter = re.compile(r"([\s\"\'\\]+)")
@@ -471,6 +472,25 @@ class Tokenizer:
             self._emit_text("//")
             self._head += 2
 
+    def _parse_ipv6_host(self):
+        """Parse a bracketed IPv6 address at the start of a URI's host.
+
+        Return whether there was one. If not, the head does not move.
+        """
+        if self._read() != "[":
+            return False
+        size = 1
+        while isinstance(this := self._read(size), str) and all(
+            char in self.IPV6 for char in this
+        ):
+            size += 1
+        if size == 1 or this != "]":
+            return False
+        for _ in range(size + 1):
+            self._emit_text(self._read())
+            self._head += 1
+        return True
+
     def _handle_free_link_text(self, punct, tail, this):
         """Handle text in a free ext link, including trailing punctuation."""
         if "(" in this and ")" in punct:
@@ -517,7 +537,9 @@ class Tokenizer:
             self._parse_free_uri_scheme()
             invalid = ("\n", " ", "[", "]")
             punct = tuple(",;\\.:!?)")
-        if (this := self._read()) is END or this[0] in invalid:
+        if not self._parse_ipv6_host() and (
+            (this := self._read()) is END or this[0] in invalid
+        ):
             self._fail_route()
         tail = ""
         while True:

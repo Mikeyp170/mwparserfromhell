@@ -10,6 +10,8 @@ Unreleased
 - Fix the pure-Python tokenizer treating some trailing punctuation as part of
   free external links. (#378)
 - Fix C tokenizer allowing double quotes in tag names, like ``<ref"/>``. (#381)
+- Parse external links with an IPv6 address as the host, like
+  ``http://[2001:db8::1]/``. (#203)
 
 v0.7.3
 ------
